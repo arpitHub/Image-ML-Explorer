@@ -4,6 +4,18 @@ import matplotlib.pyplot as plt
 from streamlit_drawable_canvas import st_canvas
 from PIL import Image
 
+
+def canvas_to_digit(rgba):
+    """Convert the canvas drawing to an 8x8 array scaled 0 to 1.
+
+    The canvas already draws white strokes on black, like the digits dataset,
+    so no inversion. Both model pages train on X / 16 (values 0 to 1), so the
+    0-255 pixels are divided by 255. BOX resampling averages each 16x16 block.
+    """
+    gray = Image.fromarray(np.asarray(rgba, dtype=np.uint8)).convert("L")
+    small = gray.resize((8, 8), Image.Resampling.BOX)
+    return np.asarray(small, dtype=np.float64) / 255.0
+
 st.title("✍️ Hand-Drawn Image Tester")
 
 # Check if models exist
@@ -31,15 +43,8 @@ else:
         if np.sum(img) == 0:
             st.info("Draw a digit above to see predictions.")
         else:
-            # --- Resize to 8x8 like Digits dataset ---
-            img_resized = Image.fromarray(img).resize((8, 8))
-            img_array = np.array(img_resized)
-
-            # Invert colors (Digits dataset is white digits on black background)
-            img_array = 255 - img_array
-
-            # Scale to 0–16 range (Digits dataset pixel values)
-            img_scaled = (img_array / 255.0) * 16.0
+            # --- Resize to 8x8 and scale to 0-1, matching the training data ---
+            img_scaled = canvas_to_digit(canvas_result.image_data)
 
             # --- Show resized drawing ---
             st.write("### Your Drawing (Resized to 8×8)")
